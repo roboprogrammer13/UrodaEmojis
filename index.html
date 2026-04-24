@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <title>Emoji Catcher 🍎</title>
+    <style>
+        body {
+            margin: 0; padding: 0; overflow: hidden;
+            background: #222; color: white;
+            font-family: Arial, sans-serif;
+            text-align: center;
+        }
+        canvas {
+            display: block; background: #87CEEB; /* Obloha */
+            margin: 0 auto;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        #ui {
+            position: absolute; top: 10px; left: 50%;
+            transform: translateX(-50%);
+            font-size: 24px; font-weight: bold;
+            pointer-events: none; /* UI neblokuje klikání */
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui">Skóre: <span id="score">0</span> | Životy: <span id="lives">3</span></div>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const livesEl = document.getElementById('lives');
+
+        // Nastavení velikosti canvasu na celou obrazovku
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // --- PROMĚNNÉ HRY ---
+        let score = 0;
+        let lives = 3;
+        let isGameOver = false;
+
+        const goodEmojis = ['🍎', '🍕', '🍓', '🍩', '🥑'];
+        const badEmojis = ['👾', '💣'];
+
+        // --- OBJEKTY ---
+
+        // 1. Košík (Hráč)
+        const basket = {
+            x: canvas.width / 2 - 50, // Na střed
+            y: canvas.height - 80, // Kousek ode dna
+            width: 100, height: 60,
+            emoji: '🧺',
+            speed: 20
+        };
+
+        // 2. Padající objekty (Pole)
+        let objects = [];
+
+        // --- FUNKCE ---
+
+        // Vytvoří nový padající objekt
+        function createObject() {
+            if (isGameOver) return;
+
+            const isGood = Math.random() > 0.3; // 70% šance na dobrý emoji
+            const emojiList = isGood ? goodEmojis : badEmojis;
+            const emoji = emojiList[Math.floor(Math.random() * emojiList.length)];
+
+            const obj = {
+                x: Math.random() * (canvas.width - 50), // Náhodná X pozice
+                y: -50, // Začíná nad obrazovkou
+                size: 50,
+                emoji: emoji,
+                speed: 3 + Math.random() * 4, // Náhodná rychlost 3-7
+                type: isGood ? 'good' : 'bad'
+            };
+            objects.push(obj);
+
+            // Plánování dalšího objektu za 1-2 sekundy
+            setTimeout(createObject, 1000 + Math.random() * 1000);
+        }
+
+        // Vykreslení emoji na canvas
+        function drawEmoji(obj) {
+            ctx.font = `${obj.size}px Arial`;
+            ctx.fillText(obj.emoji, obj.x, obj.y);
+        }
+
+        // Hlavní aktualizační logika hry
+        function update() {
+            if (isGameOver) return;
+
+            // Vyčištění canvasu
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Vykreslení košíku
+            drawEmoji(basket);
+
+            // Pohyb a kolize padajících objektů
+            for (let i = objects.length - 1; i >= 0; i--) {
+                const obj = objects[i];
+                obj.y += obj.speed; // Pohyb dolů
+
+                drawEmoji(obj);
+
+                // --- DETEKCE KOLIZE ---
+                // Kontrola, zda objekt narazil do košíku
+                if (obj.y + obj.size/2 > basket.y && // Je dost nízko
+                    obj.x > basket.x && obj.x < basket.x + basket.width // Je v šířce košíku
+                ) {
+                    if (obj.type === 'good') {
+                        score += 10;
+                        scoreEl.innerText = score;
+                    } else {
+                        lives--;
+                        livesEl.innerText = lives;
+                        if (lives <= 0) gameOver();
+                    }
+                    objects.splice(i, 1); // Odstranit objekt
+                    continue;
+                }
+
+                // Odstranění objektů, které spadly mimo obrazovku
+                if (obj.y > canvas.height) {
+                    if (obj.type === 'good') {
+                        // Penalizace za minutí jídla?
+                    }
+                    objects.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(update); // Spustit další snímek
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            ctx.fillStyle = 'rgba(0,0,0,0.7)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = 'white';
+            ctx.font = '60px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('KONEC HRY!', canvas.width / 2, canvas.height / 2);
+            ctx.font = '30px Arial';
+            ctx.fillText(`Konečné skóre: ${score}`, canvas.width / 2, canvas.height / 2 + 50);
+        }
+
+        // --- OVLÁDÁNÍ ---
+
+        // Ovládání myší
+        window.addEventListener('mousemove', (e) => {
+            // Košík sleduje myš, ale zůstává vevnitř canvasu
+            let nextX = e.clientX - basket.width / 2;
+            if (nextX < 0) nextX = 0;
+            if (nextX > canvas.width - basket.width) nextX = canvas.width - basket.width;
+            basket.x = nextX;
+        });
+
+        // Ovládání klávesnicí (šipky)
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft') basket.x -= basket.speed;
+            if (e.key === 'ArrowRight') basket.x += basket.speed;
+
+            // Hranice
+            if (basket.x < 0) basket.x = 0;
+            if (basket.x > canvas.width - basket.width) basket.x = canvas.width - basket.width;
+        });
+
+        // Ovládání dotykem (pro mobily)
+        window.addEventListener('touchmove', (e) => {
+            e.preventDefault(); // Zabránit scrollování stránky
+            let touch = e.touches[0];
+            let nextX = touch.clientX - basket.width / 2;
+            if (nextX < 0) nextX = 0;
+            if (nextX > canvas.width - basket.width) nextX = canvas.width - basket.width;
+            basket.x = nextX;
+        }, { passive: false });
+
+
+        // --- START ---
+        createObject(); // Začít vytvářet objekty
+        update(); // Spustit smyčku
+
+    </script>
+</body>
+</html>
