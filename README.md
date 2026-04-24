@@ -1,6 +1,9 @@
-# 🚀 Moje první webová aplikace
+# 🚀 Webová aplikace - Javascript
 
 Vítej v mém projektu! Tato aplikace je napsaná v **JavaScriptu** a běží přímo v prohlížeči. Díky GitHub Pages si ji můžeš zahrát nebo vyzkoušet online.
+
+Settings > Pages > zobrazení URL:
+https://roboprogrammer13.github.io/UrodaEmojis/
 
 ---
 
